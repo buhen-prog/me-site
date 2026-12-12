@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEST</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/"><span class="brand-mark">M</span><span class="brand-text"><strong>MedDeck</strong><small>DZ</small></span></a>
+  <nav class="crumbs" id="crumbs"></nav>
+  <div class="top-actions"><button class="icon-btn" id="theme-toggle" type="button"><span id="theme-icon"></span></button></div>
+</header>
+<main id="view" tabindex="-1"></main>
+<footer class="foot"><span id="foot-note"></span></footer>
+<div id="toast" class="toast"></div>
+
+<script src="data/index.js"></script>
+<script src="data/C01.js"></script>
+<script src="data/C02.js"></script>
+<script src="data/C03.js"></script>
+<script src="data/C04.js"></script>
+<script src="data/C05.js"></script>
+<script src="data/C06.js"></script>
+<script src="data/C07.js"></script>
+<script src="data/C08.js"></script>
+<script src="data/C09.js"></script>
+<script src="data/C10.js"></script>
+<script src="data/C11.js"></script>
+<script src="data/C12.js"></script>
+<script src="data/C13.js"></script>
+<script src="data/C14.js"></script>
+<script src="data/C16.js"></script>
+<script src="data/C17.js"></script>
+<script src="data/A01.js"></script>
+<script src="data/exams.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  var log = [];
+  var errs = [];
+  window.onerror = function (m, s, l) { errs.push(m + " @" + l); };
+  function out() {
+    var p = document.createElement("pre");
+    p.id = "TEST";
+    p.textContent = log.join(" | ") + " || ERRS: " + (errs.join(" ; ") || "none");
+    document.body.appendChild(p);
+  }
+  function Q(s) { return document.querySelector(s); }
+  function QQ(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function wait(fn, n) { setTimeout(fn, n || 40); }
+  var hash = location.hash;
+  function done() { out(); }
+  function loopToResult(tries) {
+    if (tries > 40) return done();
+    var nx = Q("#quiz-next");
+    if (nx) { nx.click(); return wait(function () { loopToResult(tries + 1); }, 25); }
+    var sk = Q("#quiz-skip");
+    if (sk) { sk.click(); return wait(function () { loopToResult(tries + 1); }, 25); }
+    if (Q("#res-retry") || Q(".result-hero .big")) {
+      log.push("RESULT=" + (Q(".result-hero .big") || {}).textContent);
+      log.push("KPI=" + document.querySelectorAll(".kpi").length);
+      return done();
+    }
+    return done();
+  }
+  wait(function () {
+    try {
+      if (hash.indexOf("/qcm") !== -1 && location.search.indexOf("qroc") !== -1) {
+        var sel = Q("#qs-type");
+        sel.value = "qroc";
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        Q("#qs-start").click();
+        wait(function () {
+          log.push("qrocTA=" + !!Q("#qroc-text"));
+          var modelBtn = Q("#quiz-model");
+          log.push("modelBtn=" + !!modelBtn);
+          if (modelBtn) modelBtn.click();
+          wait(function () {
+            log.push("modelShown=" + !!Q(".answer-reveal"));
+            log.push("modelArt=" + !!Q(".answer-reveal .art"));
+            var shown = (Q(".quiz-enonce") || {}).textContent || "";
+            var qroc = null;
+            window.COURS_DATA.cours.forEach(function (c) {
+              (c.qcm || []).forEach(function (q) {
+                if (q.type === "qroc" && q.enonce === shown) qroc = q;
+              });
+            });
+            var ta = Q("#qroc-text");
+            if (ta && qroc) {
+              ta.value = (qroc.motsCles || []).join(" ");
+              ta.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            var v = Q("#quiz-validate");
+            if (v) v.click();
+            wait(function () {
+              log.push("qrocFeedback=" + !!Q(".quiz-feedback"));
+              log.push("kwHit=" + QQ(".kw.hit").length);
+              log.push("kwMiss=" + QQ(".kw.miss").length);
+              done();
+            }, 60);
+          }, 60);
+        }, 60);
+      } else if (hash.indexOf("/qcm") !== -1) {
+        log.push("setup=" + !!Q("#qs-start"));
+        Q("#qs-start").click();
+        wait(function () {
+          log.push("quizCard=" + !!Q(".quiz-card"));
+          log.push("choices=" + QQ(".choice input").length);
+          var inp = Q(".choice input");
+          if (inp) inp.click();
+          var v = Q("#quiz-validate");
+          log.push("validate=" + !!v);
+          if (v) v.click();
+          wait(function () {
+            log.push("feedback=" + !!Q(".quiz-feedback"));
+            log.push("feedbackArt=" + !!Q(".quiz-feedback .art"));
+            log.push("correctMark=" + QQ(".choice.correct").length);
+            log.push("wrongMark=" + QQ(".choice.wrong").length);
+            loopToResult(0);
+          }, 60);
+        }, 60);
+      } else if (hash.indexOf("/examens/E-CLIN") !== -1) {
+        log.push("exam=" + !!Q("#exam-finish"));
+        log.push("questions=" + QQ(".q-item").length);
+        log.push("art=" + QQ(".q-item .art").length);
+        var corr = Q("[data-corr]");
+        corr.click();
+        log.push("corrOpen=" + !Q('[data-model="q1"]').hasAttribute("hidden"));
+        var rng = Q('[data-grade="q1"]');
+        rng.value = "2";
+        rng.dispatchEvent(new Event("input", { bubbles: true }));
+        log.push("gradeOut=" + (Q('[data-out="q1"]') || {}).textContent);
+        Q("#exam-finish").click();
+        wait(function () {
+          log.push("examResult=" + !!Q(".result-hero"));
+          log.push("examBig=" + ((Q(".result-hero .big") || {}).textContent || ""));
+          done();
+        }, 80);
+      } else if (hash.indexOf("/cartes") !== -1) {
+        log.push("flip=" + !!Q("#flip"));
+        log.push("front=" + (Q("#front-text") || {}).textContent.slice(0, 28));
+        Q("#flip").click();
+        log.push("flipped=" + Q("#flip").classList.contains("flipped"));
+        log.push("tags=" + QQ("#back-tags .tag").length);
+        Q("#next").click();
+        log.push("pos=" + (Q("#card-position") || {}).textContent);
+        done();
+      } else if (hash.indexOf("/mindmap") !== -1) {
+        log.push("branches=" + QQ("#mind .branch-g").length);
+        log.push("leaves=" + QQ("#mind .mind-node.leaf").length);
+        log.push("legend=" + QQ("#mind-legend .legend-item").length);
+        done();
+      } else if (hash.indexOf("/stats") !== -1) {
+        log.push("kpi=" + QQ(".kpi").length);
+        log.push("bars=" + QQ(".bar-col").length);
+        log.push("rows=" + QQ(".course-row").length);
+        done();
+      } else if (hash === "" || hash === "#/") {
+        log.push("homeCards=" + QQ(".module-card").length);
+        log.push("theme0=" + document.documentElement.getAttribute("data-theme"));
+        Q("#theme-toggle").click();
+        log.push("theme1=" + document.documentElement.getAttribute("data-theme"));
+        done();
+      } else {
+        log.push("overviewKpi=" + QQ(".kpi").length);
+        log.push("overviewRows=" + QQ(".course-row").length);
+        done();
+      }
+    } catch (e) {
+      errs.push("THROW " + e.message);
+      done();
+    }
+  }, 80);
+})();
+</script>
+</body>
+</html>
